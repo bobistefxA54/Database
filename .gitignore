@@ -1,0 +1,21 @@
+# .NET build output
+**/bin/
+**/obj/
+
+# Rider local workspace state
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/shelf/
+.idea/**/dictionaries/
+*.sln.DotSettings.user
+
+# Local .NET CLI state
+.dotnet-home/
+
+# Runtime logs
+*.log
+
+# Visual Studio
+.vs/
+
