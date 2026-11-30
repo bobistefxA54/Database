@@ -25,7 +25,7 @@ public class PersistenceEngine : IDisposable
         var bytes = Encoding.UTF8.GetBytes($"{record}\n");
 
         _fileStream.Write(bytes);
-        _fileStream.Flush(flushToDisk: true);
+        _fileStream.Flush(flushToDisk: false);
     }
 
     public IEnumerable<string> ReadLines()
