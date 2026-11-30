@@ -14,7 +14,7 @@ public class PersistenceWorker(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        while (!stoppingToken.IsCancellationRequested && await buffer.WaitToReadAsync())
+        while (!stoppingToken.IsCancellationRequested && await buffer.WaitToReadAsync(stoppingToken))
         {
             while (_batch.Count < MaxBatchSize && buffer.TryRead(out var request))
             {

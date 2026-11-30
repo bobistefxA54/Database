@@ -17,14 +17,19 @@ public sealed class Buffer<T>
         });
     }
 
-    public ValueTask<bool> WaitToReadAsync()
+    public ValueTask<bool> WaitToReadAsync(CancellationToken cancellationToken)
     {
-        return _channel.Reader.WaitToReadAsync();
+        return _channel.Reader.WaitToReadAsync(cancellationToken);
     }
 
     public bool TryWrite(T value)
     {
         return _channel.Writer.TryWrite(value);
+    }
+
+    public ValueTask WriteAsync(T value, CancellationToken cancellationToken)
+    {
+        return _channel.Writer.WriteAsync(value, cancellationToken);
     }
 
     public bool TryRead([NotNullWhen(true)] out T? value)

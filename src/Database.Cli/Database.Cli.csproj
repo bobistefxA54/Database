@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Database.Engine\Database.Engine.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
   </ItemGroup>
 
   <PropertyGroup>
