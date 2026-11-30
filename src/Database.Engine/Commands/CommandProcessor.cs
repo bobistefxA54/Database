@@ -1,4 +1,4 @@
-namespace Database.Engine;
+namespace Database.Engine.Commands;
 
 public sealed record CommandResult(string Output, bool ShouldExit = false);
 
@@ -49,7 +49,7 @@ public sealed class CommandProcessor(DatabaseEngine engine)
     private static string FormatHelp() => string.Join("\n", Enum.GetValues<Command>().Select(command =>
     {
         var name = command.ToString().ToUpperInvariant();
-        var arguments = CommandArguments.Values[command];
+        var arguments = Arguments.Values[command];
         return arguments.Length == 0 ? name : $"{name} {arguments}";
     }));
 

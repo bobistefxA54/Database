@@ -25,7 +25,6 @@ public class PersistenceEngine : IDisposable
         var bytes = Encoding.UTF8.GetBytes($"{record}\n");
 
         _fileStream.Write(bytes);
-        _fileStream.Flush(flushToDisk: false);
     }
 
     public IEnumerable<string> ReadLines()
@@ -34,6 +33,11 @@ public class PersistenceEngine : IDisposable
             return Enumerable.Empty<string>();
 
         return File.ReadLines(_filePath);
+    }
+
+    public void Flush()
+    {
+        _fileStream?.Flush(flushToDisk: true);
     }
 
     public void Dispose()

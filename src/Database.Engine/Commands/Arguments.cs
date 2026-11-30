@@ -1,8 +1,8 @@
 using System.Collections.Frozen;
 
-namespace Database.Engine;
+namespace Database.Engine.Commands;
 
-public static class CommandArguments
+public static class Arguments
 {
     private const string Key = "key";
     private const string Value = "value";

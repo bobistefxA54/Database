@@ -1,4 +1,4 @@
-namespace Database.Engine;
+namespace Database.Engine.Commands;
 
 public enum Command
 {

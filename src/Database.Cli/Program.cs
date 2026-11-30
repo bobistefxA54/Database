@@ -1,5 +1,6 @@
 using System.Text;
 using Database.Engine;
+using Database.Engine.Commands;
 
 var filePath = args.Length > 0
     ? Path.GetFullPath(args[0])
