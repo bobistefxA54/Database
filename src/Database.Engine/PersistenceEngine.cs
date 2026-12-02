@@ -11,7 +11,7 @@ public class PersistenceEngine : IDisposable
     {
         _filePath = filePath;
     }
-    
+
     public void Open()
     {
         _fileStream = new FileStream(_filePath, FileMode.Append, FileAccess.Write, FileShare.None);
@@ -39,9 +39,9 @@ public class PersistenceEngine : IDisposable
     {
         // 4 kb blocks
         const int blockSize = 4096;
-        
+
         using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        
+
         var buffer = new byte[blockSize];
         var position = stream.Length;
 
@@ -50,7 +50,7 @@ public class PersistenceEngine : IDisposable
             var bytesToRead = (int)Math.Min(position, blockSize);
 
             position -= bytesToRead;
-            
+
             stream.Seek(position, SeekOrigin.Begin);
             stream.ReadExactly(buffer.AsSpan(0, bytesToRead));
 
@@ -60,10 +60,14 @@ public class PersistenceEngine : IDisposable
                 {
                     var lastValidPosition = position + i + 1;
                     stream.SetLength(lastValidPosition);
+                    stream.Flush(flushToDisk: true);
                     return;
                 }
             }
         }
+
+        stream.SetLength(0);
+        stream.Flush(flushToDisk: true);
     }
 
     public void Flush()
