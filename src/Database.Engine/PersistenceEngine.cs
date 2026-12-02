@@ -35,6 +35,37 @@ public class PersistenceEngine : IDisposable
         return File.ReadLines(_filePath);
     }
 
+    public void RepairIncompleteTail()
+    {
+        // 4 kb blocks
+        const int blockSize = 4096;
+        
+        using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        
+        var buffer = new byte[blockSize];
+        var position = stream.Length;
+
+        while (position > 0)
+        {
+            var bytesToRead = (int)Math.Min(position, blockSize);
+
+            position -= bytesToRead;
+            
+            stream.Seek(position, SeekOrigin.Begin);
+            stream.ReadExactly(buffer.AsSpan(0, bytesToRead));
+
+            for (int i = bytesToRead - 1; i >= 0; i--)
+            {
+                if (buffer[i] == '\n')
+                {
+                    var lastValidPosition = position + i + 1;
+                    stream.SetLength(lastValidPosition);
+                    return;
+                }
+            }
+        }
+    }
+
     public void Flush()
     {
         _fileStream?.Flush(flushToDisk: true);

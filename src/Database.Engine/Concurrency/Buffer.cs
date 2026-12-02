@@ -22,11 +22,6 @@ public sealed class Buffer<T>
         return _channel.Reader.WaitToReadAsync(cancellationToken);
     }
 
-    public bool TryWrite(T value)
-    {
-        return _channel.Writer.TryWrite(value);
-    }
-
     public ValueTask WriteAsync(T value, CancellationToken cancellationToken)
     {
         return _channel.Writer.WriteAsync(value, cancellationToken);
