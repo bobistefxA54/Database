@@ -1,13 +1,26 @@
 ﻿using System.Buffers;
+using System.Buffers.Text;
+using System.IO.Hashing;
 using System.Text;
 
 namespace Database.Engine;
 
 public class PersistenceEngine : IDisposable
 {
+    private const int ChecksumLength = 8;
+    private const int SeparatorLength = 1;
+    private const int DelimiterLength = 1;
+
+    private const int PayloadOffset = ChecksumLength + SeparatorLength;
+
+    private const int MinimumRecordLength = PayloadOffset + 1;
+
+    private const byte Separator = (byte)' ';
+    private const byte Delimiter = (byte)'\n';
+
     private const int TailRepairBatchSize = 4096;
     private const int RecordRecoveryBatchSize = 4096;
-    
+
     private readonly string _filePath;
     private FileStream? _fileStream;
 
@@ -26,9 +39,34 @@ public class PersistenceEngine : IDisposable
         if (_fileStream is null)
             throw new InvalidOperationException("Persistence engine is not open.");
 
-        var bytes = Encoding.UTF8.GetBytes($"{record}\n");
+        int payloadLength = Encoding.UTF8.GetByteCount(record);
+        int totalLength = ChecksumLength + SeparatorLength + payloadLength + DelimiterLength;
+        var buffer = new byte[totalLength].AsSpan();
 
-        _fileStream.Write(bytes);
+        // this doesn't allocate a collection or copy any bytes, it simply creates a view into the buffer where the record bytes are
+        var payload = buffer.Slice(start: 9, payloadLength);
+        Encoding.UTF8.GetBytes(record, payload);
+
+        uint checksum = Crc32.HashToUInt32(payload);
+
+        var checksumDestination = buffer.Slice(0, 8);
+
+        bool success = Utf8Formatter.TryFormat(
+            checksum,
+            checksumDestination,
+            out int _,
+            new StandardFormat('X', 8));
+
+        if (!success)
+        {
+            throw new InvalidDataException("Failed to format checksum.");
+        }
+
+        // expected record layout is [0..7] - checksum; [8] - space; [9..(9 + record.Length - 1)] - record; [^1] - newline (delimiter) byte
+        buffer[8] = Separator;
+        buffer[^1] = Delimiter;
+
+        _fileStream.Write(buffer);
     }
 
     public IEnumerable<string> ReadLines()
@@ -51,7 +89,7 @@ public class PersistenceEngine : IDisposable
 
             while (!remainingBytes.IsEmpty)
             {
-                int delimiterIndex = remainingBytes.Span.IndexOf((byte)'\n');
+                int delimiterIndex = remainingBytes.Span.IndexOf(Delimiter);
 
                 if (delimiterIndex == -1)
                 {
@@ -84,8 +122,38 @@ public class PersistenceEngine : IDisposable
 
     private string ProcessRecord(ReadOnlySpan<byte> span)
     {
-        var record = Encoding.UTF8.GetString(span);
-        return record;
+        if (span.Length < MinimumRecordLength)
+        {
+            throw new InvalidDataException("Record is too short.");
+        }
+
+        if (span[8] != Separator)
+        {
+            throw new InvalidDataException("Invalid checksum separator.");
+        }
+
+        var checksumBytes = span[..ChecksumLength];
+        var recordBytes = span[PayloadOffset..];
+
+        uint checksum = Crc32.HashToUInt32(recordBytes);
+
+        bool success = Utf8Parser.TryParse(
+            checksumBytes,
+            out uint storedChecksum,
+            out int bytesConsumed,
+            'X');
+
+        if (!success || bytesConsumed != 8)
+        {
+            throw new InvalidDataException("Malformed checksum.");
+        }
+
+        if (checksum != storedChecksum)
+        {
+            throw new InvalidDataException("Malformed data. Checksum doesn't match.");
+        }
+
+        return Encoding.UTF8.GetString(recordBytes);
     }
 
     public void RepairIncompleteTail()
