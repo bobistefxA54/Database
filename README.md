@@ -1,6 +1,6 @@
 # In-Memory Database Engine
 
-A learning project in C# and .NET 10 that builds a Redis-like, process-local, in-memory key-value store with append-only file (AOF) persistence.
+A Redis-like, process-local, in-memory key-value store with append-only file (AOF) persistence, written in C# and .NET 10.
 
 The goal is a key-value engine that keeps its dataset in memory for fast access while persisting every write to an append-only file, so the dataset survives restarts. The CLI speaks a small, Redis-inspired command set, and the design is intended to grow toward the features Redis users expect — richer value types, key expiry, atomic operations, and eventually a networked protocol.
 
