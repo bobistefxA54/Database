@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Buffers;
+using System.Text;
 
 namespace Database.Engine;
 
@@ -30,9 +31,63 @@ public class PersistenceEngine : IDisposable
     public IEnumerable<string> ReadLines()
     {
         if (!File.Exists(_filePath))
+        {
             return Enumerable.Empty<string>();
+        }
 
-        return File.ReadLines(_filePath);
+        var records = new List<string>();
+
+        const int blockSize = 4096;
+
+        using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var buffer = new byte[blockSize];
+        var bytesRead = stream.Read(buffer);
+
+        var bufferWriter = new ArrayBufferWriter<byte>();
+
+        while (bytesRead > 0)
+        {
+            var remainingBytes = buffer.AsSpan(0, bytesRead);
+
+            while (!remainingBytes.IsEmpty)
+            {
+                int delimiterIndex = remainingBytes.IndexOf((byte)'\n');
+
+                if (delimiterIndex == -1)
+                {
+                    bufferWriter.Write(remainingBytes);
+                    break;
+                }
+
+                if (bufferWriter.WrittenCount > 0)
+                {
+                    bufferWriter.Write(remainingBytes[..delimiterIndex]);
+                    records.Add(ProcessRecord(bufferWriter.WrittenSpan));
+                    bufferWriter.ResetWrittenCount();
+                }
+                else
+                {
+                    records.Add(ProcessRecord(remainingBytes[..delimiterIndex]));
+                }
+
+                remainingBytes = remainingBytes[(delimiterIndex + 1)..];
+            }
+
+            bytesRead = stream.Read(buffer);
+        }
+
+        if (bufferWriter.WrittenCount > 0)
+        {
+            throw new InvalidDataException("Unexpected incomplete record at the end of the persistence file.");
+        }
+
+        return records;
+    }
+
+    private string ProcessRecord(ReadOnlySpan<byte> span)
+    {
+        return Encoding.UTF8.GetString(span);
     }
 
     public void RepairIncompleteTail()
