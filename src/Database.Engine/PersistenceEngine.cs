@@ -32,11 +32,9 @@ public class PersistenceEngine : IDisposable
     {
         if (!File.Exists(_filePath))
         {
-            return Enumerable.Empty<string>();
+            yield break;
         }
-
-        var records = new List<string>();
-
+        
         const int blockSize = 4096;
 
         using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.None);
@@ -48,27 +46,27 @@ public class PersistenceEngine : IDisposable
 
         while (bytesRead > 0)
         {
-            var remainingBytes = buffer.AsSpan(0, bytesRead);
+            var remainingBytes = buffer.AsMemory(0, bytesRead);
 
             while (!remainingBytes.IsEmpty)
             {
-                int delimiterIndex = remainingBytes.IndexOf((byte)'\n');
+                int delimiterIndex = remainingBytes.Span.IndexOf((byte)'\n');
 
                 if (delimiterIndex == -1)
                 {
-                    bufferWriter.Write(remainingBytes);
+                    bufferWriter.Write(remainingBytes.Span);
                     break;
                 }
 
                 if (bufferWriter.WrittenCount > 0)
                 {
-                    bufferWriter.Write(remainingBytes[..delimiterIndex]);
-                    records.Add(ProcessRecord(bufferWriter.WrittenSpan));
+                    bufferWriter.Write(remainingBytes.Span[..delimiterIndex]);
+                    yield return ProcessRecord(bufferWriter.WrittenSpan);
                     bufferWriter.ResetWrittenCount();
                 }
                 else
                 {
-                    records.Add(ProcessRecord(remainingBytes[..delimiterIndex]));
+                    yield return ProcessRecord(remainingBytes.Span[..delimiterIndex]);
                 }
 
                 remainingBytes = remainingBytes[(delimiterIndex + 1)..];
@@ -81,8 +79,6 @@ public class PersistenceEngine : IDisposable
         {
             throw new InvalidDataException("Unexpected incomplete record at the end of the persistence file.");
         }
-
-        return records;
     }
 
     private string ProcessRecord(ReadOnlySpan<byte> span)
