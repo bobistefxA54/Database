@@ -13,6 +13,8 @@ public sealed class DatabaseEngine
         _persistenceEngine = persistenceEngine;
         _databaseStore = databaseStore;
         
+        _persistenceEngine.RepairIncompleteTail();
+        
         Recover();
         _persistenceEngine.Open();
     }
@@ -53,7 +55,8 @@ public sealed class DatabaseEngine
 
     private void Recover()
     {
-        foreach (var record in _persistenceEngine.ReadLines())
+        var records = _persistenceEngine.ReadLines();
+        foreach (var record in records)
         {
             var args = record.Split(' ', 3);
 
