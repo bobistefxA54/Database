@@ -5,6 +5,9 @@ namespace Database.Engine;
 
 public class PersistenceEngine : IDisposable
 {
+    private const int TailRepairBatchSize = 4096;
+    private const int RecordRecoveryBatchSize = 4096;
+    
     private readonly string _filePath;
     private FileStream? _fileStream;
 
@@ -34,12 +37,10 @@ public class PersistenceEngine : IDisposable
         {
             yield break;
         }
-        
-        const int blockSize = 4096;
 
         using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.Read, FileShare.None);
 
-        var buffer = new byte[blockSize];
+        var buffer = new byte[RecordRecoveryBatchSize];
         var bytesRead = stream.Read(buffer);
 
         var bufferWriter = new ArrayBufferWriter<byte>();
@@ -83,22 +84,20 @@ public class PersistenceEngine : IDisposable
 
     private string ProcessRecord(ReadOnlySpan<byte> span)
     {
-        return Encoding.UTF8.GetString(span);
+        var record = Encoding.UTF8.GetString(span);
+        return record;
     }
 
     public void RepairIncompleteTail()
     {
-        // 4 kb blocks
-        const int blockSize = 4096;
-
         using var stream = new FileStream(_filePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 
-        var buffer = new byte[blockSize];
+        var buffer = new byte[TailRepairBatchSize];
         var position = stream.Length;
 
         while (position > 0)
         {
-            var bytesToRead = (int)Math.Min(position, blockSize);
+            var bytesToRead = (int)Math.Min(position, TailRepairBatchSize);
 
             position -= bytesToRead;
 
